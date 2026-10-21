@@ -42,6 +42,23 @@ uvicorn app.main:app --reload
 
 O serviço fica disponível em `http://127.0.0.1:8000`.
 
+### Docker Compose
+
+Com o `.env` preenchido:
+
+```bash
+docker compose up --build
+```
+
+O serviço fica disponível na mesma porta. Para encerrar e remover o container:
+
+```bash
+docker compose down
+```
+
+O Compose usa somente o `.env` local para as configurações obrigatórias. Esse arquivo não é
+copiado para a imagem nem versionado.
+
 ## Documentação da API
 
 FastAPI gera o contrato OpenAPI automaticamente:
