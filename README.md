@@ -8,6 +8,9 @@ Gateway HTTP para acesso uniforme a múltiplos provedores de modelos.
 app/
   __init__.py
   main.py       # ponto de entrada da aplicação
+  backends.py   # interface e provedores simulados
+  config.py     # configuração do processo
+  contracts.py  # modelos e erros do gateway
 tests/
   __init__.py
 requirements.txt
