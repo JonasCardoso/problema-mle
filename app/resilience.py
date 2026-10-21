@@ -42,6 +42,7 @@ class ResilienceExecutor:
         jitter_ratio: float,
         sleep: Callable[[float], Awaitable[None]] = asyncio.sleep,
         random_value: Callable[[], float] = random.random,
+        observe_attempt: Callable[[str, float, ErrorType | None], None] | None = None,
     ) -> None:
         if timeout_seconds <= 0:
             raise ValueError("timeout_seconds must be positive")
@@ -59,6 +60,7 @@ class ResilienceExecutor:
         self.jitter_ratio = jitter_ratio
         self._sleep = sleep
         self._random_value = random_value
+        self._observe_attempt = observe_attempt
 
     async def execute(
         self,
@@ -81,11 +83,13 @@ class ResilienceExecutor:
                     raise ResilienceError(ErrorType.TIMEOUT, attempts)
 
                 attempts += 1
+                attempt_started = time.perf_counter()
                 try:
                     result = await asyncio.wait_for(
                         backend.generate(request),
                         timeout=min(self.timeout_seconds, remaining),
                     )
+                    self._observe_attempt_result(backend.name, attempt_started, None)
                     return ExecutionResult(
                         result=result,
                         attempts=attempts,
@@ -97,6 +101,7 @@ class ResilienceExecutor:
                 except Exception as error:  # adapters are normalized below
                     decision = decide_failure(error)
                     last_error_type = decision.error_type
+                    self._observe_attempt_result(backend.name, attempt_started, decision.error_type)
 
                 if (
                     decision.retry_same_backend
@@ -120,4 +125,10 @@ class ResilienceExecutor:
         base = self.backoff_base_seconds * (2 ** (retry_number - 1))
         jitter = base * self.jitter_ratio * self._random_value()
         return base + jitter
+
+    def _observe_attempt_result(
+        self, backend: str, started: float, error_type: ErrorType | None
+    ) -> None:
+        if self._observe_attempt is not None:
+            self._observe_attempt(backend, time.perf_counter() - started, error_type)
 

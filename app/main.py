@@ -5,13 +5,15 @@ from uuid import uuid4
 
 from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
-from fastapi.responses import JSONResponse
+from fastapi.responses import JSONResponse, Response
+from prometheus_client import CONTENT_TYPE_LATEST
 
 from app.backends import FakeBackend, FakeBackendConfig
 from app.config import Settings, get_settings
 from app.contracts import ErrorCode, GenerationMetadata, GenerationRequest, GenerationResponse, error_payload
 from app.resilience import ResilienceError, ResilienceExecutor
 from app.router import PriorityRouter
+from app.metrics import GatewayMetrics
 
 
 def create_app(settings: Settings | None = None) -> FastAPI:
@@ -29,12 +31,14 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     }
     registry = {name: backends[name] for name in settings.backends if name in backends}
     router = PriorityRouter(settings.backends, registry)
+    metrics = GatewayMetrics()
     executor = ResilienceExecutor(
         timeout_seconds=settings.request_timeout_seconds,
         deadline_seconds=settings.request_deadline_seconds,
         max_attempts=settings.max_attempts,
         backoff_base_seconds=0.1,
         jitter_ratio=0.1,
+        observe_attempt=metrics.observe_attempt,
     )
 
     app = FastAPI(
@@ -53,6 +57,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     @app.exception_handler(ResilienceError)
     async def resilience_exception_handler(request: Request, exc: ResilienceError) -> JSONResponse:
+        metrics.observe_request("timeout" if exc.error_type.value == "timeout" else "failed")
         request_id = request.headers.get("x-request-id", str(uuid4()))
         is_timeout = exc.error_type.value == "timeout"
         code = ErrorCode.GATEWAY_TIMEOUT if is_timeout else ErrorCode.ALL_BACKENDS_UNAVAILABLE
@@ -73,6 +78,12 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         request_id = http_request.headers.get("x-request-id", str(uuid4()))
         started = perf_counter()
         result = await executor.execute(request, router.route(request))
+        metrics.observe_request("success")
+        if result.fallback:
+            metrics.observe_fallback(
+                router.backend_order[0],
+                result.result.backend,
+            )
         return GenerationResponse(
             text=result.result.text,
             metadata=GenerationMetadata(
@@ -83,6 +94,15 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                 request_id=request_id,
             ),
         )
+
+    @app.get(
+        "/metrics",
+        summary="Prometheus metrics",
+        description="Expõe métricas de latência, falhas, requisições e fallback.",
+        tags=["observability"],
+    )
+    async def metrics_endpoint() -> Response:
+        return Response(content=metrics.render(), media_type=CONTENT_TYPE_LATEST)
 
     @app.get(
         "/health",

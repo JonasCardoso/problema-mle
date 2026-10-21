@@ -39,3 +39,5 @@ A documentação interativa fica em `http://127.0.0.1:8000/docs`, o ReDoc em
 `http://127.0.0.1:8000/redoc` e o schema OpenAPI em
 `http://127.0.0.1:8000/openapi.json`.
 
+As métricas Prometheus ficam em `http://127.0.0.1:8000/metrics`.
+
