@@ -8,7 +8,7 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse, Response
 from prometheus_client import CONTENT_TYPE_LATEST
 
-from app.backends import FakeBackend, FakeBackendConfig
+from app.backends import FakeBackendConfig, build_fake_backends
 from app.config import Settings, get_settings
 from app.contracts import ErrorCode, GenerationMetadata, GenerationRequest, GenerationResponse, error_payload
 from app.resilience import ResilienceError, ResilienceExecutor
@@ -19,17 +19,20 @@ from app.metrics import GatewayMetrics
 def create_app(settings: Settings | None = None) -> FastAPI:
     """Create the FastAPI application and its gateway dependencies."""
     settings = settings or get_settings()
-    backends = {
-        "provider_a": FakeBackend(FakeBackendConfig(
-            name="provider_a", latency_ms=settings.provider_a_latency_ms,
+    backend_configs = [
+        FakeBackendConfig(
+            name="provider_a",
+            latency_ms=settings.provider_a_latency_ms,
             failure_mode=settings.provider_a_failure_mode,
-        )),
-        "provider_b": FakeBackend(FakeBackendConfig(
-            name="provider_b", latency_ms=settings.provider_b_latency_ms,
+        ),
+        FakeBackendConfig(
+            name="provider_b",
+            latency_ms=settings.provider_b_latency_ms,
             failure_mode=settings.provider_b_failure_mode,
-        )),
-    }
-    registry = {name: backends[name] for name in settings.backends if name in backends}
+        ),
+    ]
+    all_backends = build_fake_backends(backend_configs)
+    registry = {name: all_backends[name] for name in settings.backends if name in all_backends}
     router = PriorityRouter(settings.backends, registry)
     metrics = GatewayMetrics()
     executor = ResilienceExecutor(

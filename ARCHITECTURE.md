@@ -7,8 +7,9 @@ conhece os provedores: o serviço valida o request, escolhe a cadeia configurada
 com limites de resiliência e devolve a resposta normalizada com metadados.
 
 No MVP, os provedores são simulados para que latência e falhas sejam reproduzíveis sem custo de API.
-Os adapters seguem uma interface comum, então um backend real pode ser adicionado sem alterar o
-fluxo principal.
+Os adapters seguem uma interface comum. A criação dos backends passa por uma fábrica única, então
+um backend real pode ser adicionado sem alterar router, executor ou rotas; somente o adapter e sua
+configuração precisam ser registrados.
 
 ## Fluxo de uma requisição
 
