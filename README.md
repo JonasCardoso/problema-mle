@@ -12,6 +12,7 @@ app/
   config.py     # configuração do processo
   contracts.py  # modelos e erros do gateway
   router.py     # política de prioridade
+  resilience.py # timeout, retry e fallback
 tests/
   __init__.py
 requirements.txt
