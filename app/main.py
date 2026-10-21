@@ -12,7 +12,7 @@ from app.backends import FakeBackendConfig, build_fake_backends
 from app.config import Settings, get_settings
 from app.contracts import ErrorCode, GenerationMetadata, GenerationRequest, GenerationResponse, error_payload
 from app.resilience import ResilienceError, ResilienceExecutor
-from app.router import PriorityRouter
+from app.router import PriorityRouter, RoutingError
 from app.metrics import GatewayMetrics
 
 
@@ -68,6 +68,14 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         return JSONResponse(
             content=error_payload(code, "Nenhum backend conseguiu atender a requisição.", request_id),
             status_code=status,
+        )
+
+    @app.exception_handler(RoutingError)
+    async def routing_exception_handler(request: Request, exc: RoutingError) -> JSONResponse:
+        request_id = request.headers.get("x-request-id", str(uuid4()))
+        return JSONResponse(
+            content=error_payload(ErrorCode.INVALID_REQUEST, str(exc), request_id),
+            status_code=400,
         )
 
     @app.post(

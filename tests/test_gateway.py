@@ -76,6 +76,21 @@ async def test_generate_rejects_empty_prompt() -> None:
 
 
 @pytest.mark.asyncio
+async def test_generate_rejects_unknown_model_alias() -> None:
+    app = create_app(settings_for("none"))
+    async with httpx.AsyncClient(
+        transport=httpx.ASGITransport(app=app), base_url="http://test"
+    ) as client:
+        response = await client.post(
+            "/v1/generate",
+            json={"prompt": "hello", "model": "unknown"},
+        )
+
+    assert response.status_code == 400
+    assert response.json()["error"]["code"] == "invalid_request"
+
+
+@pytest.mark.asyncio
 async def test_metrics_expose_success_and_backend_latency() -> None:
     app = create_app(settings_for("none"))
     async with httpx.AsyncClient(
