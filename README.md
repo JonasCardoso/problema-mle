@@ -59,6 +59,16 @@ docker compose down
 O Compose usa somente o `.env` local para as configurações obrigatórias. Esse arquivo não é
 copiado para a imagem nem versionado.
 
+### Publicação no GitHub Container Registry
+
+O workflow publica a imagem em `ghcr.io/<owner>/<repo>` quando há push em `develop` ou `main`.
+Pull Requests apenas validam o build local da imagem. A tag `latest` é atualizada somente por
+push em `main`; a branch `develop` recebe uma tag própria, além da tag pelo commit.
+
+O pacote deve permanecer com visibilidade **Private** nas configurações de Packages do GitHub.
+O workflow usa `GITHUB_TOKEN` com permissão `packages: write`, sem armazenar token pessoal no
+repositório.
+
 ## Documentação da API
 
 FastAPI gera o contrato OpenAPI automaticamente:
