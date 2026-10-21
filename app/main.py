@@ -84,6 +84,15 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             ),
         )
 
+    @app.get(
+        "/health",
+        summary="Health check",
+        description="Verifica se o processo e sua configuração foram carregados.",
+        tags=["health"],
+    )
+    async def health() -> dict[str, object]:
+        return {"status": "ok", "backends": list(router.backend_order)}
+
     return app
 
 
