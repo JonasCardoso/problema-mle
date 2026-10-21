@@ -52,6 +52,32 @@ async def test_generate_falls_back_after_rate_limit() -> None:
 
 
 @pytest.mark.asyncio
+async def test_generate_retries_timeout_then_falls_back() -> None:
+    settings = Settings(
+        _env_file=None,
+        backends=["provider_a", "provider_b"],
+        request_timeout_seconds=0.01,
+        request_deadline_seconds=0.2,
+        max_attempts=3,
+        provider_a_latency_ms=50,
+        provider_a_failure_mode="none",
+        provider_b_latency_ms=0,
+        provider_b_failure_mode="none",
+    )
+    app = create_app(settings)
+    async with httpx.AsyncClient(
+        transport=httpx.ASGITransport(app=app), base_url="http://test"
+    ) as client:
+        response = await client.post("/v1/generate", json={"prompt": "hello"})
+
+    assert response.status_code == 200
+    body = response.json()
+    assert body["metadata"]["backend"] == "provider_b"
+    assert body["metadata"]["attempts"] == 3
+    assert body["metadata"]["fallback"] is True
+
+
+@pytest.mark.asyncio
 async def test_generate_returns_503_when_all_backends_fail() -> None:
     app = create_app(settings_for("5xx", "5xx"))
     async with httpx.AsyncClient(
