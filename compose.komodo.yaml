@@ -1,0 +1,20 @@
+services:
+  app:
+    image: ghcr.io/jonascardoso/problema-mle:${IMAGE_TAG:-latest}
+    container_name: problema-mle-${IMAGE_TAG:-latest}
+    restart: unless-stopped
+    ports:
+      - "${PORT:-8000}:8000"
+    env_file:
+      - .env
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - >-
+          import urllib.request;
+          urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=2)
+      interval: 10s
+      timeout: 5s
+      retries: 3

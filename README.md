@@ -59,15 +59,40 @@ docker compose down
 O Compose usa somente o `.env` local para as configurações obrigatórias. Esse arquivo não é
 copiado para a imagem nem versionado.
 
+Para execução local, preencha o `.env` a partir de `.env.example`:
+
+```ini
+IMAGE_TAG=develop
+PORT=8001
+BACKENDS=provider_a,provider_b
+REQUEST_TIMEOUT_SECONDS=2
+REQUEST_DEADLINE_SECONDS=5
+MAX_ATTEMPTS=3
+PROVIDER_A_LATENCY_MS=100
+PROVIDER_A_FAILURE_MODE=none
+PROVIDER_B_LATENCY_MS=150
+PROVIDER_B_FAILURE_MODE=none
+```
+
+No Komodo, essas mesmas variáveis são configuradas na Stack. A Stack de desenvolvimento usa
+`IMAGE_TAG=develop` e `PORT=8001`, a Stack de produção usa `IMAGE_TAG=latest` e `PORT=8000`.
+Lembrando que são variáveis opcionais para deploy via Komodo.
+
 ### Publicação no GitHub Container Registry
 
-O workflow publica a imagem em `ghcr.io/<owner>/<repo>` quando há push em `develop` ou `main`.
-Pull Requests apenas validam o build local da imagem. A tag `latest` é atualizada somente por
-push em `main`; a branch `develop` recebe uma tag própria, além da tag pelo commit.
+O workflow `CI/CD` publica a imagem em `ghcr.io/jonascardoso/problema-mle` quando há push em
+`develop` ou `master`. Pull Requests apenas validam o build local da imagem. A branch `master`
+recebe a tag `latest`, `develop` recebe a tag `develop`. Em ambos os casos, a imagem também
+recebe uma tag com o SHA do commit.
 
 O pacote deve permanecer com visibilidade **Private** nas configurações de Packages do GitHub.
 O workflow usa `GITHUB_TOKEN` com permissão `packages: write`, sem armazenar token pessoal no
 repositório.
+
+Em pushes para `develop` e `master`, um runner `self-hosted` chama a API local do Komodo para
+disparar os Stacks de desenvolvimento e produção, respectivamente. O procedimento de deploy
+no Komodo, incluindo a criação das contas GitHub/GHCR e dos secrets, está descrito em
+[Documentos/Deploy/Komodo.md](Documentos/Deploy/Komodo.md).
 
 ## Documentação da API
 
