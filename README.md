@@ -11,6 +11,7 @@ app/
   backends.py   # interface e provedores simulados
   config.py     # configuração do processo
   contracts.py  # modelos e erros do gateway
+  router.py     # política de prioridade
 tests/
   __init__.py
 requirements.txt
