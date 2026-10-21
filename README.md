@@ -23,5 +23,7 @@ pip install -r requirements.txt
 cp .env.example .env
 ```
 
-O comando de execução e o contrato da API serão documentados junto com a implementação das rotas.
+As configurações listadas no `.env.example` são obrigatórias. A aplicação deve falhar ao iniciar
+quando alguma delas estiver ausente ou inválida. O comando de execução e o contrato da API serão
+documentados junto com a implementação das rotas.
 

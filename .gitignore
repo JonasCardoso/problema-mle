@@ -1,5 +1,20 @@
-# Pastas
+# Libs
 .venv/
 
 # Arquivos
 .env
+.env.*
+!.env.example
+
+# Python
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.coverage
+htmlcov/
+
+# Ferramentas locais
+.python-version
+dist/
+build/
+*.egg-info/
