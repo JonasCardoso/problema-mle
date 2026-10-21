@@ -29,6 +29,13 @@ cp .env.example .env
 ```
 
 As configurações listadas no `.env.example` são obrigatórias. A aplicação deve falhar ao iniciar
-quando alguma delas estiver ausente ou inválida. O comando de execução e o contrato da API serão
-documentados junto com a implementação das rotas.
+quando alguma delas estiver ausente ou inválida. Inicie a API com:
+
+```bash
+uvicorn app.main:app --reload
+```
+
+A documentação interativa fica em `http://127.0.0.1:8000/docs`, o ReDoc em
+`http://127.0.0.1:8000/redoc` e o schema OpenAPI em
+`http://127.0.0.1:8000/openapi.json`.
 

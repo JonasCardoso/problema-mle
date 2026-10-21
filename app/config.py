@@ -6,6 +6,8 @@ from typing import Annotated
 from pydantic import Field, field_validator, model_validator
 from pydantic_settings import BaseSettings, NoDecode, SettingsConfigDict
 
+from app.backends import FakeFailureMode
+
 
 class Settings(BaseSettings):
     """Runtime configuration for the gateway."""
@@ -20,6 +22,10 @@ class Settings(BaseSettings):
     request_timeout_seconds: float = Field(gt=0)
     request_deadline_seconds: float = Field(gt=0)
     max_attempts: int = Field(ge=1)
+    provider_a_latency_ms: int = Field(ge=0)
+    provider_a_failure_mode: FakeFailureMode
+    provider_b_latency_ms: int = Field(ge=0)
+    provider_b_failure_mode: FakeFailureMode
 
     @field_validator("backends", mode="before")
     @classmethod
