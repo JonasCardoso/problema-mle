@@ -137,6 +137,7 @@ request e métricas.
 - [Ideias iniciais](Documentos/Brainstorming/Ideias-Iniciais.md): comparação das políticas de roteamento e fundamentação da escolha de prioridade com fallback.
 - [System Design](Documentos/Brainstorming/System-Design.md): requisitos, contrato da API, fluxo de resiliência, métricas, escalabilidade e plano de testes de carga.
 - [Template de System Design](Documentos/Brainstorming/Template-System-Design.md): estrutura usada para organizar as decisões de arquitetura.
+- [Arquitetura](ARCHITECTURE.md): fluxo, decisões de resiliência, escalabilidade, deploy e plano de teste de carga.
 
 ## Estrutura
 
