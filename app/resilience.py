@@ -7,8 +7,8 @@ from collections.abc import Awaitable, Callable, Sequence
 from dataclasses import dataclass
 
 from app.backends import LLMBackend
-from app.contracts import BackendFailure, BackendResult, ErrorType, GenerationRequest
-from app.errors import FailureDecision, decide_failure
+from app.contracts import BackendResult, ErrorType, GenerationRequest
+from app.errors import decide_failure
 
 
 class ResilienceError(Exception):
@@ -43,6 +43,7 @@ class ResilienceExecutor:
         sleep: Callable[[float], Awaitable[None]] = asyncio.sleep,
         random_value: Callable[[], float] = random.random,
         observe_attempt: Callable[[str, float, ErrorType | None], None] | None = None,
+        observe_fallback: Callable[[str, str], None] | None = None,
     ) -> None:
         if timeout_seconds <= 0:
             raise ValueError("timeout_seconds must be positive")
@@ -61,6 +62,7 @@ class ResilienceExecutor:
         self._sleep = sleep
         self._random_value = random_value
         self._observe_attempt = observe_attempt
+        self._observe_fallback = observe_fallback
 
     async def execute(
         self,
@@ -73,8 +75,12 @@ class ResilienceExecutor:
         started = time.perf_counter()
         attempts = 0
         last_error_type = ErrorType.OTHER
+        fallback_from: str | None = None
 
         for backend_index, backend in enumerate(backends):
+            if fallback_from is not None:
+                self._observe_fallback_result(fallback_from, backend.name)
+                fallback_from = None
             retries_for_backend = 0
 
             while attempts < self.max_attempts:
@@ -118,6 +124,8 @@ class ResilienceExecutor:
 
             if not decision.fallback_to_next_backend:
                 raise ResilienceError(last_error_type, attempts)
+            if backend_index + 1 < len(backends):
+                fallback_from = backend.name
 
         raise ResilienceError(last_error_type, attempts)
 
@@ -131,4 +139,8 @@ class ResilienceExecutor:
     ) -> None:
         if self._observe_attempt is not None:
             self._observe_attempt(backend, time.perf_counter() - started, error_type)
+
+    def _observe_fallback_result(self, from_backend: str, to_backend: str) -> None:
+        if self._observe_fallback is not None:
+            self._observe_fallback(from_backend, to_backend)
 

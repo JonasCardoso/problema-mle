@@ -42,6 +42,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         backoff_base_seconds=0.1,
         jitter_ratio=0.1,
         observe_attempt=metrics.observe_attempt,
+        observe_fallback=metrics.observe_fallback,
     )
 
     app = FastAPI(
@@ -90,11 +91,6 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         started = perf_counter()
         result = await executor.execute(request, router.route(request))
         metrics.observe_request("success")
-        if result.fallback:
-            metrics.observe_fallback(
-                router.backend_order[0],
-                result.result.backend,
-            )
         return GenerationResponse(
             text=result.result.text,
             metadata=GenerationMetadata(
