@@ -10,10 +10,16 @@ from prometheus_client import CONTENT_TYPE_LATEST
 
 from app.backends import FakeBackendConfig, build_fake_backends
 from app.config import Settings, get_settings
-from app.contracts import ErrorCode, GenerationMetadata, GenerationRequest, GenerationResponse, error_payload
+from app.contracts import (
+    ErrorCode,
+    GenerationMetadata,
+    GenerationRequest,
+    GenerationResponse,
+    error_payload,
+)
+from app.metrics import GatewayMetrics
 from app.resilience import ResilienceError, ResilienceExecutor
 from app.router import PriorityRouter, RoutingError
-from app.metrics import GatewayMetrics
 
 
 def create_app(settings: Settings | None = None) -> FastAPI:

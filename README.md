@@ -78,6 +78,9 @@ No Komodo, essas mesmas variáveis são configuradas na Stack. A Stack de desenv
 `IMAGE_TAG=develop` e `PORT=8001`, a Stack de produção usa `IMAGE_TAG=latest` e `PORT=8000`.
 Lembrando que são variáveis opcionais para deploy via Komodo.
 
+O CI também executa `ruff check app tests` para verificar problemas de estilo e qualidade do
+código.
+
 ### Publicação no GitHub Container Registry
 
 O workflow `CI/CD` publica a imagem em `ghcr.io/jonascardoso/problema-mle` quando há push em

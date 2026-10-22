@@ -104,7 +104,7 @@ class ResilienceExecutor:
                     )
                 except asyncio.CancelledError:
                     raise
-                except Exception as error:  # adapters are normalized below
+                except Exception as error:  # noqa: BLE001 - adapter failures are classified below
                     decision = decide_failure(error)
                     last_error_type = decision.error_type
                     self._observe_attempt_result(backend.name, attempt_started, decision.error_type)
