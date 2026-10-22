@@ -8,8 +8,12 @@ com limites de resiliência e devolve a resposta normalizada com metadados.
 
 No MVP, os provedores são simulados para que latência e falhas sejam reproduzíveis sem custo de API.
 Os adapters seguem uma interface comum. A criação dos backends passa por uma fábrica única, então
-um backend real pode ser adicionado sem alterar router, executor ou rotas; somente o adapter e sua
+um backend real pode ser adicionado sem alterar router, executor ou rotas, somente o adapter e sua
 configuração precisam ser registrados.
+
+O escopo do MVP é uma resposta não streaming. A configuração é obrigatória no ambiente e não há
+valores padrão para timeouts, tentativas ou backends, isso evita iniciar uma instância com uma
+política de resiliência implícita.
 
 ## Fluxo de uma requisição
 
@@ -104,6 +108,29 @@ As métricas usam labels de baixa cardinalidade:
 O MVP não usa streaming, então não mede TTFT. Em uma versão streaming, TTFT p95/p99 deve ser
 acompanhado junto da latência total, pois o início rápido da geração não garante conclusão rápida.
 
+Não há cache no MVP. Respostas de geração podem depender do modelo, parâmetros, contexto e
+políticas de segurança, um cache exato exigiria uma chave canônica, TTL, limite de tamanho e uma
+decisão explícita sobre quais requests podem ser reutilizados. Cache semântico e prompt caching
+ficam como evoluções depois de medir taxa de repetição, custo e risco de servir conteúdo antigo.
+
+Quando houver prompts repetidos ou consultas determinísticas, um cache pode evitar chamadas
+externas, reduzir custo e melhorar a latência. O cache deve considerar o modelo, os parâmetros e
+uma versão da configuração na chave, TTL, limite de tamanho e regras para não armazenar dados
+sensíveis precisam ser definidos antes de dar suporte.
+
+Uma primeira versão usaria cache exato: a chave seria um hash de `model`, prompt, parâmetros de
+geração e versão da configuração. O TTL seria definido por tipo de request. Não cachearia requests
+com dados pessoais ou confidenciais, streaming parcial, ferramentas externas, parâmetros aleatórios
+ou respostas dependentes de estado que possa mudar rapidamente. Também não reutilizaria uma resposta
+quando a versão do modelo ou da política de segurança mudou.
+
+Como evolução, um cache semântico poderia comparar embeddings do prompt com entradas recentes e
+reutilizar uma resposta somente acima de um limiar inicialmente conservador, por exemplo
+similaridade de cosseno `>= 0,95`. Esse valor reduziria falsos positivos, mas precisaria ser
+calibrado com prompts reais: um limiar menor aumenta o hit rate e o risco de resposta inadequada,
+um limiar maior preserva precisão e economiza menos chamadas. O cache semântico também exigiria
+validar modelo, parâmetros e permissões antes de aceitar a resposta.
+
 ## Escalabilidade
 
 ### Execução local
@@ -111,13 +138,13 @@ acompanhado junto da latência total, pois o início rápido da geração não g
 Uma instância atende a demonstração, com métricas em memória e backends fake. Reiniciar o processo
 zera os contadores.
 
-### Aproximadamente 100 RPS
+### De 1 para aproximadamente 100 RPS
 
 Os primeiros limites serão conexões HTTP, concorrência e cotas dos provedores. A evolução inclui
 clientes com pool de conexões, limite de concorrência por backend, rate limiting e métricas
 centralizadas. Circuit breaker evita continuar enviando tráfego a um backend claramente degradado.
 
-### Aproximadamente 10k RPS
+### De 100 para aproximadamente 10k RPS
 
 O gateway deve ser stateless e escalar horizontalmente. Configuração de roteamento deve ser
 versionada e distribuída, quotas, circuit breaker e rate limits precisam considerar múltiplas
@@ -127,17 +154,52 @@ assíncrona.
 
 ## Deploy e operação
 
-Para produção é interessante observar alguns pontos a mais:
+O fluxo implementado usa GitHub Actions, GHCR privado e Komodo:
 
-1. empacotar a aplicação em imagem imutável,
-2. executar lint, testes e build no CI,
-3. armazenar segredos em secret manager, fora da configuração versionada,
-4. validar e versionar mudanças da cadeia de roteamento,
-5. promover por ambientes com canary,
-6. acompanhar p95/p99, erros por tipo, fallback, custo e limites de provedor,
-7. reverter a configuração ou imagem quando os indicadores excederem os SLOs.
+```mermaid
+flowchart LR
+    F[Push em develop ou master] --> T[Testes Python 3.11/3.12]
+    T --> B[Build da imagem Docker]
+    B --> R{Branch}
+    R -->|develop| ID[GHCR :develop]
+    R -->|master| IP[GHCR :latest]
+    ID --> KD[Komodo Stack problema-mle-dev\nporta 8001]
+    IP --> KP[Komodo Stack problema-mle-prod\nporta 8000]
+    KD --> HD[Health check /health]
+    KP --> HP[Health check /health]
+```
 
-Autenticação seria feita por API key por aplicação, com quotas e identificação do consumidor.
+- Pull Requests executam testes, compilação e build, sem publicar ou fazer deploy.
+- Push em `develop` publica `:develop` e dispara `problema-mle-dev` via `DeployStack`.
+- Push em `master` publica `:latest` e dispara `problema-mle-prod` via `DeployStack`.
+- O deploy roda em runner `self-hosted`, `KOMODO_URL`, `KOMODO_API_KEY` e
+  `KOMODO_API_SECRET` ficam nos secrets do GitHub.
+- O Komodo usa as contas privadas do GitHub e GHCR e injeta as variáveis do Stack no Compose.
+- `destroy_before_deploy = true` recria o container, o health check e os logs devem ser
+  verificados após a troca.
+
+Para produção real, a promoção de `master` deve incluir aprovação, canary ou blue/green quando o
+risco e o volume justificarem. O rollback disponível neste projeto é selecionar uma tag de SHA
+anterior no Stack e fazer redeploy. Mudanças em `BACKENDS`, timeouts e tentativas devem ser feitas
+no ambiente do Komodo e registradas junto da versão do repositório.
+
+Melhorias futuras de deploy incluem aprovação manual antes de produção, canary com percentual
+reduzido de tráfego, migração gradual entre versões, rollback automático baseado no health check
+e nas métricas, e separação de secrets por ambiente. Também seria possível adicionar uma etapa de
+smoke test após o deploy e um registro de auditoria relacionando imagem, configuração e resultado
+da promoção.
+
+## Autenticação e quotas
+
+A autenticação não foi implementada neste problema, conforme o escopo solicitado. Em produção, cada
+aplicação consumidora receberia uma API key própria, armazenada em um secret manager e enviada em
+um header como `Authorization: Bearer <token>`. O gateway validaria a chave, identificaria o
+cliente e aplicaria quotas por aplicação, como requisições por minuto, concorrência máxima e limite
+de tokens. As chaves poderiam ser revogadas e rotacionadas sem alterar o contrato dos provedores.
+
+As quotas protegeriam os limites dos provedores e evitariam que um único consumidor saturasse o
+gateway. A implementação exigiria armazenamento seguro das chaves e um contador compartilhado
+entre réplicas, por exemplo Redis, esses componentes ficam fora do MVP.
 
 ## Plano de teste de carga
 
